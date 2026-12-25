@@ -1429,12 +1429,23 @@ func unfence(content string) string {
 	}
 
 	inner := text[3:]
+	// A payload that is already complete JSON after the opening tag is kept
+	// whole: a literal triple backtick inside one of its strings is not a
+	// closing fence.
+	if whole := stripFenceTag(inner); json.Valid([]byte(whole)) {
+		return whole
+	}
 	if end := strings.LastIndex(inner, "```"); end >= 0 {
 		inner = inner[:end]
 	}
-	// The language tag runs from the fence to the first whitespace, or to the
-	// payload when minified JSON follows it directly. Anything that is not a
-	// tag word is already the payload, so it is kept.
+	return stripFenceTag(inner)
+}
+
+// stripFenceTag removes the language tag after an opening fence and trims the
+// result. The tag runs from the fence to the first whitespace, or to the
+// payload when minified JSON follows it directly. Anything that is not a tag
+// word is already the payload, so it is kept.
+func stripFenceTag(inner string) string {
 	switch i := strings.IndexFunc(inner, unicode.IsSpace); {
 	case i >= 0 && isFenceTag(inner[:i]):
 		inner = inner[i:]
